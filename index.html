@@ -63,6 +63,16 @@
      Pendant le forçage, un appui n'importe où ici (entre les touches, sur les côtés) ajoute un chiffre
      et allume la touche la plus proche. */
   /* zone de forçage : chiffres 1 à 9 et 0, et les espaces entre ces touches */
+  /* fausse barre d'état (heure, réseau, batterie) : seulement quand la page occupe tout l'écran */
+  #sb{position:absolute;left:0;top:0;width:393px;height:54px;color:#fff;pointer-events:none;display:none}
+  #stage.full #sb{display:block}
+  #sbt{position:absolute;left:16px;top:18px;width:81px;text-align:center;font-size:17px;font-weight:600;line-height:22px;letter-spacing:-.2px}
+  #sbs{position:absolute;left:293px;top:22.5px;width:19px;height:12px;fill:#fff}
+  #sbn{position:absolute;left:316.5px;top:20px;font-size:14px;font-weight:600;line-height:17px;letter-spacing:-.2px}
+  #sbb{position:absolute;left:339px;top:22px;width:25px;height:13px;border-radius:4.2px;background:rgba(255,255,255,.4);overflow:hidden}
+  #sbf{position:absolute;left:0;top:0;bottom:0;width:52%;background:#fff}
+  #sbp{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:700;line-height:13px;color:#000;letter-spacing:-.3px}
+  #sbk{position:absolute;left:365.2px;top:26.4px;width:1.4px;height:4.2px;border-radius:0 1.2px 1.2px 0;background:rgba(255,255,255,.4)}
   .pad{position:absolute;touch-action:none}
   #padA{left:16px;top:429.5px;width:276.4px;height:272.5px}
   #padB{left:104.1px;top:697.9px;width:92.2px;height:92.2px}
@@ -78,6 +88,11 @@
 </head>
 <body>
 <div id="stage">
+  <div id="sb"><div id="sbt">9:41</div>
+    <svg id="sbs" viewBox="0 0 19 12"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="5.2" y="5" width="3.2" height="7" rx="1"/><rect x="10.4" y="2.5" width="3.2" height="9.5" rx="1"/><rect x="15.6" y="0" width="3.2" height="12" rx="1" opacity=".35"/></svg>
+    <div id="sbn">5G</div>
+    <div id="sbb"><div id="sbf"></div><div id="sbp">52</div></div><div id="sbk"></div>
+  </div>
   <div class="txt" id="expr"><span class="t"></span><b class="probe"></b></div>
   <div class="txt" id="main"><span class="t"></span><b class="probe"></b></div>
   <div id="zone"></div>
@@ -568,6 +583,7 @@ function layout(){
   else { cut = 852 - hv; ty = -cut; }             // on cache le haut de la scène...
   stage.style.setProperty('--s', s);
   stage.style.setProperty('--ty', ty + 'px');
+  stage.classList.toggle('full', cut < 0.5);     // plein écran : fausse barre d'état visible
   document.querySelectorAll('#stage > .top').forEach(el => el.style.top = (59 + cut) + 'px'); // ...et on redescend les icônes
   const r = stage.getBoundingClientRect();        // position réelle, pour la zone de forçage
   VIEW.s = r.width / 393; VIEW.ox = r.left; VIEW.oy = r.top;
@@ -578,6 +594,13 @@ window.addEventListener('load', layout);
 window.addEventListener('pageshow', layout);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
 setTimeout(layout, 300); setTimeout(layout, 1000);
+
+/* Barre d'état : heure réelle ; batterie réelle si le navigateur la donne (pas sur iPhone), sinon 52 % */
+function sbClock(){ const d = new Date(); document.getElementById('sbt').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+sbClock(); setInterval(sbClock, 1000);
+function sbBattery(p){ p = Math.max(1, Math.min(100, Math.round(p)));
+  document.getElementById('sbp').textContent = p; document.getElementById('sbf').style.width = p + '%'; }
+try { if (navigator.getBattery) navigator.getBattery().then(b => { const u = () => sbBattery(b.level * 100); u(); b.addEventListener('levelchange', u); }).catch(() => {}); } catch (_) {}
 
 layout(); measureBaseline(); render();
 window.__calc = { handle, render, state: () => S, armed: () => TRICK };       // pour les tests
