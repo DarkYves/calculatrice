@@ -213,10 +213,7 @@ function handle(k){
   if (S.forced){
     if (/^[0-9]$/.test(k)) { forcedTap(); return; }        // chiffre : le chiffre suivant du forçage
     if (k === 'eq') { finishForce(); return; }              // = : TARGET
-    if (k === 'add' || k === 'sub'){                        // + / − : changement de signe, aucun chiffre
-      if (!S.forced.started) S.tokens[S.tokens.length - 1] = k === 'add' ? '+' : '-';
-      return;
-    }
+    if (k === 'add' || k === 'sub') return;                 // + / − : le bon signe est déjà affiché
     if (k === 'ac') { S = fresh(); return; }                // AC : abandon (le tour reste armé)
     return;                                                 // ⌫ % ± , × ÷ : sans effet
   }
@@ -229,7 +226,9 @@ function handle(k){
     case 'pm':  return plusMinus();
     case 'pct': return percent();
     case 'eq':  return equals();
-    case 'add': case 'sub': case 'mul': case 'div':
+    case 'add': case 'sub':
+      if (TRICK && S.done){ k = wantedSign(S.result); wrongSign = 0; }   // tour armé : toujours le bon signe
+    case 'mul': case 'div':
       return operator({ add: '+', sub: '-', mul: '*', div: '/' }[k]);
   }
 }
@@ -308,10 +307,22 @@ function equals(){
    LE TOUR : forçage de TARGET
    Tour armé (3 appuis secrets), puis un résultat affiché (par ex. « A × B = ») et un appui
    sur + ou − : chaque appui sur un chiffre (0 à 9) ou entre ces touches affiche le chiffre
-   suivant de |TARGET − résultat|. + et − changent le signe sans ajouter de chiffre, AC abandonne,
+   suivant de |TARGET − résultat|. Le signe affiché est toujours le bon (voir swallowKey), AC abandonne,
    les autres touches n'ont pas d'effet. « = » termine : elle donne TARGET.
    Ensuite, AC deux fois de suite ouvre GOOGLE_URL.
    ====================================================================== */
+/* Signe à utiliser pour atteindre TARGET depuis R, et touche « muette » :
+   tour armé, résultat affiché : le mauvais signe ne réagit pas au premier appui (ni lumière ni
+   affichage) ; au deuxième appui de suite, il affiche le bon signe. Une fois le signe affiché,
+   le mauvais signe reste muet. */
+let wrongSign = 0;              // 1 = le mauvais signe vient d'être appuyé une fois, sans effet
+function wantedSign(R){ return D.sub(D.parse(TARGET), D.parse(R)).n < 0n ? 'sub' : 'add'; }
+function swallowKey(k){
+  if (k !== 'add' && k !== 'sub'){ wrongSign = 0; return false; }
+  if (S.forced) return k !== (S.forced.op === '-' ? 'sub' : 'add');
+  if (TRICK && S.done && !S.err && k !== wantedSign(S.result) && !wrongSign){ wrongSign = 1; return true; }
+  return false;
+}
 function startForce(R){
   const diff = D.sub(D.parse(TARGET), D.parse(R));          // TARGET − R
   const neg = diff.n < 0n;
@@ -434,9 +445,10 @@ function pressOff(el){
   const wait = Math.max(0, 90 - (performance.now() - (since.get(el) || 0)));
   setTimeout(() => el.classList.remove('down'), wait);
 }
-function bindPress(el, action){
+function bindPress(el, action, swallow){
   el.addEventListener('pointerdown', e => {
     e.preventDefault();
+    if (swallow && swallow()) return;                       // touche muette : rien ne se passe
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     pressOn(el);
     if (action) action();
@@ -445,7 +457,7 @@ function bindPress(el, action){
     el.addEventListener(ev, () => pressOff(el)));
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-Object.values(keyEls).forEach(el => bindPress(el, () => { handle(el.dataset.k); render(); }));
+Object.values(keyEls).forEach(el => bindPress(el, () => { handle(el.dataset.k); render(); }, () => swallowKey(el.dataset.k)));
 topEls.forEach(el => bindPress(el, null));
 
 /* Clavier (pratique pour essayer sur ordinateur) */
@@ -456,6 +468,7 @@ window.addEventListener('keydown', e => {
   const k = /^[0-9]$/.test(e.key) ? e.key : KEYMAP[e.key];
   if (!k || !keyEls[k]) return;
   e.preventDefault();
+  if (swallowKey(k)) return;
   const el = keyEls[k]; pressOn(el); handle(k); render(); pressOff(el);
 });
 
@@ -495,7 +508,7 @@ const zone = document.getElementById('zone');
 function showClock(on){ topEls[0].classList.toggle('armed', !!on); }
 function toggleTrick(){
   TRICK = !TRICK; clockRevertPending = false; showClock(TRICK);
-  S = fresh(); googleStep = 0; render();                // la série de 3 appuis remet aussi la calculatrice à 0
+  S = fresh(); googleStep = 0; wrongSign = 0; render();                // la série de 3 appuis remet aussi la calculatrice à 0
 }
 let tapRun = 0, tapLast = 0;
 document.addEventListener('pointerdown', e => {
