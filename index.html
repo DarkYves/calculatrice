@@ -332,15 +332,31 @@ function startForce(R){
     idx: 0, started: false
   };
 }
-function forcedTap(){
-  const F = S.forced;
-  if (!F.started){ F.started = true; S.tokens[S.tokens.length - 1] = F.op; }
+/* 9 appuis pour 10 chiffres : au 9e appui, s'il reste exactement deux chiffres, le dernier
+   arrive tout seul DOUBLE_DELAY_MS plus tard, la touche clignotant une 2e fois (comme un
+   double appui involontaire). */
+const DOUBLE_TAP_AT = 9, DOUBLE_DELAY_MS = 140;
+function forcedEmit(F){
   if (F.idx < F.str.length){
     let c = F.str[F.idx++];
     if (c === '.' && F.idx < F.str.length) c += F.str[F.idx++];   // la virgule arrive avec le chiffre suivant
     S.cur = (S.cur === null ? '' : S.cur) + c;
   }
   S.typed = true;
+}
+function forcedTap(){
+  const F = S.forced;
+  if (!F.started){ F.started = true; S.tokens[S.tokens.length - 1] = F.op; }
+  F.taps = (F.taps || 0) + 1;
+  forcedEmit(F);
+  if (F.taps === DOUBLE_TAP_AT && F.str.length - F.idx === 1){
+    setTimeout(() => {
+      if (S.forced !== F || F.idx >= F.str.length) return;        // « = » ou AC entre-temps
+      forcedEmit(F); render();
+      const el = lastDown;
+      if (el){ el.classList.remove('down'); void el.offsetWidth; pressOn(el); pressOff(el); }
+    }, DOUBLE_DELAY_MS);
+  }
 }
 function finishForce(){
   const F = S.forced, t = [S.tokens[0], F.op, F.str];
@@ -440,7 +456,8 @@ const topEls = topDefs.map(([x, svg]) => {
    Entrées : appui immédiat (pointerdown), relâchement avec fondu
    ====================================================================== */
 const since = new WeakMap();
-function pressOn(el){ since.set(el, performance.now()); el.classList.add('down'); }
+let lastDown = null;
+function pressOn(el){ lastDown = el; since.set(el, performance.now()); el.classList.add('down'); }
 function pressOff(el){
   const wait = Math.max(0, 90 - (performance.now() - (since.get(el) || 0)));
   setTimeout(() => el.classList.remove('down'), wait);
