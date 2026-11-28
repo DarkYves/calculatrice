@@ -62,7 +62,10 @@
   /* partie « clavier » de l'écran : du haut de la 1re rangée au bas de la touche « = », marges latérales comprises.
      Pendant le forçage, un appui n'importe où ici (entre les touches, sur les côtés) ajoute un chiffre
      et allume la touche la plus proche. */
-  #pad{position:absolute;left:-2000px;top:337.3px;width:4393px;height:452.8px;touch-action:none}
+  /* zone de forçage : chiffres 1 à 9 et 0, et les espaces entre ces touches */
+  .pad{position:absolute;touch-action:none}
+  #padA{left:16px;top:429.5px;width:276.4px;height:272.5px}
+  #padB{left:104.1px;top:697.9px;width:92.2px;height:92.2px}
 
   /* ---------- Affichage ---------- */
   .txt{position:absolute;left:16px;width:361px;text-align:right;white-space:nowrap;
@@ -78,7 +81,7 @@
   <div class="txt" id="expr"><span class="t"></span><b class="probe"></b></div>
   <div class="txt" id="main"><span class="t"></span><b class="probe"></b></div>
   <div id="zone"></div>
-  <div id="pad"></div>
+  <div id="padA" class="pad"></div><div id="padB" class="pad"></div>
 </div>
 
 <script>
@@ -88,13 +91,15 @@
 /* ======================================================================
    RÉGLAGE DU TOUR : le nombre que la calculatrice fera toujours apparaître
    ====================================================================== */
-const TARGET = '31917';
+const TARGET = '5306070103';
+const GOOGLE_URL = 'https://www.google.com/';
 
 /* Déclenchement secret : 3 appuis consécutifs dans la zone invisible juste au-dessus de AC
    (réglable dans le CSS : #zone). Chaque série de 3 appuis arme ou désarme le tour ;
    l'horloge en haut à gauche passe de 9 h à 10 h quand il est armé. */
 const TRIPLE_GAP_MS = 650;      // délai maximal entre deux appuis de la série
 let TRICK = false;              // tour armé ?
+let googleStep = 0;             // 1 = révélation affichée, 2 = un AC déjà appuyé après
 let clockRevertPending = false; // l'horloge ne repasse à 9 h qu'à la touche suivant la révélation
 
 /* ======================================================================
@@ -200,9 +205,21 @@ function handle(k){
   if (clockRevertPending){ clockRevertPending = false; showClock(TRICK); }
   if (S.err){ S = fresh(); if (k === 'ac') return; }
 
-  /* --- Phase « forçage » : toute touche (sauf =) fait apparaître le chiffre suivant --- */
-  if (S.forced && k !== 'eq'){ forcedTap(); return; }
-  if (S.forced && k === 'eq'){ finishForce(); return; }
+  /* --- Après la révélation : AC deux fois de suite ouvre Google --- */
+  if (k === 'ac' && googleStep === 2){ location.replace(GOOGLE_URL); return; }
+  googleStep = (k === 'ac' && googleStep === 1) ? 2 : 0;
+
+  /* --- Phase « forçage » --- */
+  if (S.forced){
+    if (/^[0-9]$/.test(k)) { forcedTap(); return; }        // chiffre : le chiffre suivant du forçage
+    if (k === 'eq') { finishForce(); return; }              // = : TARGET
+    if (k === 'add' || k === 'sub'){                        // + / − : changement de signe, aucun chiffre
+      if (!S.forced.started) S.tokens[S.tokens.length - 1] = k === 'add' ? '+' : '-';
+      return;
+    }
+    if (k === 'ac') { S = fresh(); return; }                // AC : abandon (le tour reste armé)
+    return;                                                 // ⌫ % ± , × ÷ : sans effet
+  }
 
   if (/^[0-9]$/.test(k)) return digit(k);
   switch (k){
@@ -290,9 +307,10 @@ function equals(){
 /* ======================================================================
    LE TOUR : forçage de TARGET
    Tour armé (3 appuis secrets), puis un résultat affiché (par ex. « A × B = ») et un appui
-   sur + ou − : chaque touche suivante (n'importe laquelle, AC/C inclus) affiche le chiffre
-   suivant de |TARGET − résultat|, de même qu'un appui n'importe où dans la partie clavier de
-   l'écran (entre les touches, marges comprises). Seule la touche « = » termine : elle donne TARGET.
+   sur + ou − : chaque appui sur un chiffre (0 à 9) ou entre ces touches affiche le chiffre
+   suivant de |TARGET − résultat|. + et − changent le signe sans ajouter de chiffre, AC abandonne,
+   les autres touches n'ont pas d'effet. « = » termine : elle donne TARGET.
+   Ensuite, AC deux fois de suite ouvre GOOGLE_URL.
    ====================================================================== */
 function startForce(R){
   const diff = D.sub(D.parse(TARGET), D.parse(R));          // TARGET − R
@@ -318,7 +336,7 @@ function finishForce(){
   S.result = evaluate(t);                                   // = TARGET, exactement
   S.gray = exprHtml(t, null);
   S.done = true; S.tokens = []; S.cur = null; S.typed = false; S.forced = null;
-  TRICK = false; clockRevertPending = true;               // tour consommé ; l'horloge reste à 10 h jusqu'à la touche suivante
+  TRICK = false; clockRevertPending = true; googleStep = 1;               // tour consommé ; l'horloge reste à 10 h jusqu'à la touche suivante
 }
 
 /* ======================================================================
@@ -444,36 +462,40 @@ window.addEventListener('keydown', e => {
 /* ---------- Forçage : un appui n'importe où dans la partie clavier ajoute un chiffre ----------
    (les touches elles-mêmes sont traitées plus haut ; ceci couvre les espaces entre les touches,
    les marges et la zone sous la dernière rangée) */
-const pad = document.getElementById('pad');
+const pads = document.querySelectorAll('.pad');
+const digitCenters = keyCenters.filter(([el]) => /^[0-9]$/.test(el.dataset.k));
 function nearestKey(clientX, clientY){
   const x = (clientX - VIEW.ox) / VIEW.s, y = (clientY - VIEW.oy) / VIEW.s;
   let best = null, bd = Infinity;
-  for (const [el, cx, cy] of keyCenters){
+  for (const [el, cx, cy] of digitCenters){
     const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
     if (d < bd){ bd = d; best = el; }
   }
   return best;
 }
 const padHeld = new Map();               // pointerId -> touche allumée tant que le doigt reste posé
-pad.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  if (!S.forced) return;
-  try { pad.setPointerCapture(e.pointerId); } catch (_) {}
-  forcedTap(); render();
-  const k = nearestKey(e.clientX, e.clientY);
-  padHeld.set(e.pointerId, k); pressOn(k);   // visuel seul : la touche ne déclenche aucune action
+pads.forEach(pad => {
+  pad.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!S.forced) return;
+    try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+    googleStep = 0;
+    forcedTap(); render();
+    const k = nearestKey(e.clientX, e.clientY);
+    padHeld.set(e.pointerId, k); pressOn(k);   // visuel seul : la touche ne déclenche aucune action
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => pad.addEventListener(ev, e => {
+    const k = padHeld.get(e.pointerId);
+    if (k){ padHeld.delete(e.pointerId); pressOff(k); }
+  }));
 });
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => pad.addEventListener(ev, e => {
-  const k = padHeld.get(e.pointerId);
-  if (k){ padHeld.delete(e.pointerId); pressOff(k); }
-}));
 
 /* ---------- Déclenchement secret : 3 appuis consécutifs au-dessus d'AC ---------- */
 const zone = document.getElementById('zone');
 function showClock(on){ topEls[0].classList.toggle('armed', !!on); }
 function toggleTrick(){
   TRICK = !TRICK; clockRevertPending = false; showClock(TRICK);
-  S = fresh(); render();                // la série de 3 appuis remet aussi la calculatrice à 0
+  S = fresh(); googleStep = 0; render();                // la série de 3 appuis remet aussi la calculatrice à 0
 }
 let tapRun = 0, tapLast = 0;
 document.addEventListener('pointerdown', e => {
