@@ -602,8 +602,23 @@ function sbBattery(p){ p = Math.max(1, Math.min(100, Math.round(p)));
   document.getElementById('sbp').textContent = p; document.getElementById('sbf').style.width = p + '%'; }
 try { if (navigator.getBattery) navigator.getBattery().then(b => { const u = () => sbBattery(b.level * 100); u(); b.addEventListener('levelchange', u); }).catch(() => {}); } catch (_) {}
 
+/* Écran toujours allumé tant que la calculatrice est affichée (Screen Wake Lock).
+   Le verrou tombe quand la page passe en arrière-plan : on le redemande au retour et à chaque appui. */
+let wakeLock = null;
+async function keepAwake(){
+  if (wakeLock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch (_) { wakeLock = null; }
+}
+keepAwake();
+document.addEventListener('visibilitychange', keepAwake);
+window.addEventListener('pageshow', keepAwake);
+document.addEventListener('pointerdown', keepAwake, true);
+
 layout(); measureBaseline(); render();
-window.__calc = { handle, render, state: () => S, armed: () => TRICK };       // pour les tests
+window.__calc = { awake: () => !!wakeLock, handle, render, state: () => S, armed: () => TRICK };       // pour les tests
 })();
 </script>
 </body>
