@@ -79,7 +79,8 @@
 
   /* ---------- Faux écran de verrouillage iPhone ---------- */
   #lock{position:absolute;inset:0;z-index:50;display:none;color:#fff;transform-origin:50% 44%;
-    background:radial-gradient(130% 90% at 50% -10%, #1c1c1e 0%, #000 70%)}
+    background:radial-gradient(135% 110% at 50% 30%, #3b3b3d 0%, #29292b 40%, #161617 72%, #0a0a0b 100%);
+    box-shadow:inset 0 0 130px 46px rgba(0,0,0,.55)}
   #lock.on{display:block;animation:lockin .22s ease-out}
   #lock.unlocking{opacity:0;transform:scale(1.14);transition:opacity .5s ease, transform .5s ease}
   @keyframes lockin{from{opacity:0}to{opacity:1}}
@@ -128,8 +129,6 @@
   <div id="zone"></div>
   <div id="padA" class="pad"></div><div id="padB" class="pad"></div>
   <div id="lock">
-    <svg id="lkwifi" viewBox="0 0 16 12" aria-hidden="true"><path d="M8 2.2c2.6 0 5 1 6.8 2.7l-1.4 1.5A7.6 7.6 0 0 0 8 4.3 7.6 7.6 0 0 0 2.6 6.4L1.2 4.9A9.7 9.7 0 0 1 8 2.2Zm0 3.3c1.7 0 3.3.7 4.5 1.8l-1.5 1.5A4.3 4.3 0 0 0 8 7.5c-1.1 0-2.2.4-3 1.3L3.5 7.3A6.4 6.4 0 0 1 8 5.5Zm0 3.3c.8 0 1.5.3 2 .9L8 11l-2-2a2.9 2.9 0 0 1 2-.9Z"/></svg>
-    <div id="lkbat"><div class="f"></div><div class="p">52</div></div><div id="lkbatk"></div>
     <div id="lkisl"><span class="lk"><svg width="15" height="19" viewBox="0 0 21 27" aria-hidden="true"><path d="M5 11.5V7a5.5 5.5 0 0 1 11 0v4.5" fill="none" stroke="#b9b9be" stroke-width="2.6" stroke-linecap="round"/><rect x="2.5" y="11.5" width="16" height="13.5" rx="3.3" fill="#b9b9be"/></svg></span><span class="lko"><svg width="16" height="20" viewBox="0 0 22 27" aria-hidden="true"><path d="M6 11V7a5.5 5.5 0 0 1 10.6-2" fill="none" stroke="#b9b9be" stroke-width="2.6" stroke-linecap="round"/><rect x="2.5" y="11" width="16" height="13.5" rx="3.3" fill="#b9b9be"/></svg></span><span class="fi"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#32d74b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8"/><path d="M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8"/><path d="M21 16v2.5A2.5 2.5 0 0 1 18.5 21H16"/><path d="M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><path d="M8.6 9v1.6"/><path d="M15.4 9v1.6"/><path d="M12 9v3.6l-1.2 .5"/><path d="M8.7 15a4.2 4.2 0 0 0 6.6 0"/></svg></span></div>
     <div id="lktitle">Saisissez le code</div>
     <div id="lkdots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -566,8 +565,29 @@ function openLock(){
   if (locked) return;
   applyIsland();
   locked = true; passEntry = ''; revealPass = false;
+  prepHaptics();
   updateDots(); updateLockBottom();
   lock.classList.add('on');
+}
+let hapticReady = false;
+function prepHaptics(){
+  if (hapticReady) return; hapticReady = true;
+  try { if (window.Aura && Aura.prepareHaptics) Aura.prepareHaptics(); } catch (_) {}
+}
+function haptic(kind){
+  try {
+    if (window.Aura && Aura.haptic){
+      if (kind === 'success') Aura.haptic('notification', { style: 'success' });
+      else Aura.haptic('impact', { style: 'light' });
+      return;
+    }
+    if (window.AuraKit && AuraKit.haptics){
+      if (kind === 'success'){ if (AuraKit.haptics.success) AuraKit.haptics.success(); }
+      else if (AuraKit.haptics.tap) AuraKit.haptics.tap();
+      return;
+    }
+  } catch (_) {}
+  try { navigator.vibrate && navigator.vibrate(kind === 'success' ? [0, 30, 55, 30] : 10); } catch (_) {}
 }
 function finishClose(){
   locked = false; passEntry = '';
@@ -578,7 +598,7 @@ function closeLock(unlock){
   if (!locked) return;
   if (unlock){
     passCode = passEntry;                   // les 6 chiffres saisis sont mémorisés
-    try { navigator.vibrate && navigator.vibrate(30); } catch (_) {}
+    haptic('success');                      // vibration de déverrouillage réussi
     lock.classList.add('unlocking');        // le cadenas s'ouvre, l'écran se dézoome et disparaît
     setTimeout(finishClose, 480);
   } else {
@@ -588,7 +608,7 @@ function closeLock(unlock){
 function lockKey(d){
   if (!locked || lock.classList.contains('unlocking') || passEntry.length >= 6) return;
   passEntry += d; updateDots(); updateLockBottom();
-  try { navigator.vibrate && navigator.vibrate(7); } catch (_) {}
+  haptic('key');
   if (passEntry.length === 6) setTimeout(() => closeLock(true), 240);   // déverrouille comme un iPhone
 }
 function lockDel(){ if (passEntry.length){ passEntry = passEntry.slice(0, -1); updateDots(); updateLockBottom(); } }
