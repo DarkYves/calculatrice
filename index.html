@@ -565,7 +565,7 @@ function openLock(){
   if (locked) return;
   applyIsland();
   locked = true; passEntry = ''; revealPass = false;
-  prepHaptics();
+  prepHaptics(); systemGestures(true);          // balayage système durci pendant le code
   updateDots(); updateLockBottom();
   lock.classList.add('on');
 }
@@ -592,6 +592,7 @@ function haptic(kind){
 function finishClose(){
   locked = false; passEntry = '';
   lock.classList.remove('on'); lock.classList.remove('unlocking');
+  systemGestures(false);                         // geste normal rétabli sur la calculatrice
   updateDots(); updateLockBottom(); render();
 }
 function closeLock(unlock){
@@ -749,6 +750,25 @@ document.addEventListener('pointerdown', e => {
 window.addEventListener('keydown', () => { tapRun = 0; }, true);
 
 /* Anti-défilement / anti-zoom iOS */
+/* Balayage système « vers le haut pour fermer » : durci pendant l'écran de code, normal sur
+   la calculatrice. Dans Aura, defer() exige deux balayages, allow()/reset() rétablit le geste.
+   Sans effet hors Aura — une page web seule ne bloque pas le geste système de l'iPhone. */
+function systemGestures(hard){
+  try {
+    const sg = (window.AuraKit && AuraKit.systemGestures) || (window.Aura && Aura.systemGestures) || null;
+    if (sg){
+      if (hard) sg.defer && sg.defer();
+      else if (sg.allow) sg.allow(); else if (sg.reset) sg.reset();
+      return true;
+    }
+    if (window.Aura){
+      if (hard && Aura.deferSystemGestures){ Aura.deferSystemGestures(); return true; }
+      if (!hard && Aura.allowSystemGestures){ Aura.allowSystemGestures(); return true; }
+    }
+  } catch (_) {}
+  return false;
+}
+
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
   document.addEventListener(ev, e => e.preventDefault()));
@@ -810,7 +830,7 @@ window.addEventListener('pageshow', keepAwake);
 document.addEventListener('pointerdown', keepAwake, true);
 
 layout(); measureBaseline(); render();
-window.__calc = { awake: () => !!wakeLock, setIsland: v => { document.getElementById('lkisl').style.display = v ? 'block' : 'none'; }, hasIsland: hasDynamicIsland, openLock, lockKey, lockDel, cancelLock: () => closeLock(false), lockInfo: () => ({ locked, entry: passEntry, code: passCode }), reveal: on => { revealPass = !!(on && passCode); render(); }, handle, render, state: () => S, armed: () => TRICK };       // pour les tests
+window.__calc = { awake: () => !!wakeLock, sysHard: systemGestures, setIsland: v => { document.getElementById('lkisl').style.display = v ? 'block' : 'none'; }, hasIsland: hasDynamicIsland, openLock, lockKey, lockDel, cancelLock: () => closeLock(false), lockInfo: () => ({ locked, entry: passEntry, code: passCode }), reveal: on => { revealPass = !!(on && passCode); render(); }, handle, render, state: () => S, armed: () => TRICK };       // pour les tests
 })();
 </script>
 </body>
