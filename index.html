@@ -77,6 +77,29 @@
   #padA{left:16px;top:429.5px;width:276.4px;height:272.5px}
   #padB{left:104.1px;top:697.9px;width:92.2px;height:92.2px}
 
+  /* ---------- Faux écran de verrouillage iPhone ---------- */
+  #lock{position:absolute;inset:0;z-index:50;display:none;color:#fff;
+    background:radial-gradient(130% 90% at 50% -10%, #1c1c1e 0%, #000 70%)}
+  #lock.on{display:block}
+  #lkd{position:absolute;left:0;top:64px;width:393px;text-align:center;font-size:15px;font-weight:600;opacity:.92}
+  #lkt{position:absolute;left:0;top:80px;width:393px;text-align:center;font-size:56px;font-weight:600;letter-spacing:1px;line-height:1.1}
+  #lklock{position:absolute;left:0;top:170px;width:393px;text-align:center;line-height:0}
+  #lktitle{position:absolute;left:0;top:206px;width:393px;text-align:center;font-size:16px;font-weight:400}
+  #lkdots{position:absolute;left:0;top:238px;width:393px;display:flex;justify-content:center;gap:19px}
+  #lkdots i{width:13px;height:13px;border-radius:50%;border:1.3px solid #fff;box-sizing:border-box}
+  #lkdots i.f{background:#fff}
+  #lkpad{position:absolute;left:46.5px;top:300px;width:300px;
+    display:grid;grid-template-columns:repeat(3,76px);grid-auto-rows:76px;gap:25px 36px;justify-content:center}
+  .lk-k{width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.13);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;cursor:default;
+    -webkit-tap-highlight-color:transparent}
+  .lk-k b{font-weight:400;font-size:34px;letter-spacing:.5px}
+  .lk-k s{text-decoration:none;font-size:10px;font-weight:700;letter-spacing:2.2px;margin-top:3px;height:11px}
+  .lk-k.d{background:rgba(255,255,255,.4)}
+  .lk-k.empty{background:none;pointer-events:none}
+  #lkbl{position:absolute;left:38px;top:702px;font-size:17px;opacity:.9}
+  #lkbr{position:absolute;right:38px;top:702px;font-size:17px;opacity:.9;text-align:right}
+
   /* ---------- Affichage ---------- */
   .txt{position:absolute;left:16px;width:361px;text-align:right;white-space:nowrap;
     font-weight:600;line-height:1;pointer-events:none}
@@ -97,6 +120,15 @@
   <div class="txt" id="main"><span class="t"></span><b class="probe"></b></div>
   <div id="zone"></div>
   <div id="padA" class="pad"></div><div id="padB" class="pad"></div>
+  <div id="lock">
+    <div id="lkd"></div><div id="lkt"></div>
+    <div id="lklock"><svg width="21" height="27" viewBox="0 0 21 27" aria-hidden="true"><path d="M5 11.5V7a5.5 5.5 0 0 1 11 0v4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="2.5" y="11.5" width="16" height="13.5" rx="3.3" fill="#fff"/></svg></div>
+    <div id="lktitle">Entrez le code</div>
+    <div id="lkdots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="lkpad"></div>
+    <div id="lkbl">Urgence</div>
+    <div id="lkbr"></div>
+  </div>
 </div>
 
 <script>
@@ -405,6 +437,8 @@ function setText(el, html, base, baseline){
 let acKey = null;
 const VIEW = { s: 1, ox: 0, oy: 0 };       // échelle et décalage de la scène (mis à jour par layout())
 function render(){
+  if (revealPass && passCode){ setText(mainEl, passCode, 66.5, 314); setText(exprEl, '', 29, 243);
+    if (acKey) acKey.textContent = S.typed ? 'C' : 'AC'; return; }
   let main, gray = '';
   if (S.err) main = 'Erreur';
   else if (S.done){ main = numHtml(S.result, false); gray = S.gray; }
@@ -489,7 +523,110 @@ function bindPress(el, action, swallow){
     el.addEventListener(ev, () => pressOff(el)));
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-Object.values(keyEls).forEach(el => bindPress(el, () => { handle(el.dataset.k); render(); }, () => swallowKey(el.dataset.k)));
+/* ====================================================================
+   Écran de verrouillage factice : double appui sur ÷ l'ouvre, 6 chiffres le
+   ferment (déverrouillage), le code est gardé et révélé par un appui long sur +/-.
+   ==================================================================== */
+let locked = false, passEntry = '', passCode = '', revealPass = false;
+const lock = document.getElementById('lock');
+const dotsEls = [...document.getElementById('lkdots').children];
+const lkbr = document.getElementById('lkbr');
+function lockClock(){
+  const d = new Date();
+  document.getElementById('lkt').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  let s = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('lkd').textContent = s.charAt(0).toUpperCase() + s.slice(1);
+}
+function updateDots(){ dotsEls.forEach((d, i) => d.classList.toggle('f', i < passEntry.length)); }
+function updateLockBottom(){ lkbr.textContent = passEntry.length ? 'Supprimer' : 'Annuler'; }
+function openLock(){
+  if (locked) return;
+  locked = true; passEntry = ''; revealPass = false;
+  updateDots(); updateLockBottom(); lockClock();
+  lock.classList.add('on');
+}
+function closeLock(unlock){
+  if (!locked) return;
+  if (unlock) passCode = passEntry;        // les 6 chiffres saisis sont mémorisés
+  locked = false; passEntry = '';
+  lock.classList.remove('on'); render();
+}
+function lockKey(d){
+  if (!locked || passEntry.length >= 6) return;
+  passEntry += d; updateDots(); updateLockBottom();
+  if (passEntry.length === 6) setTimeout(() => closeLock(true), 260);   // déverrouille comme un iPhone
+}
+function lockDel(){ if (passEntry.length){ passEntry = passEntry.slice(0, -1); updateDots(); updateLockBottom(); } }
+(function buildLockPad(){
+  const pad = document.getElementById('lkpad');
+  const defs = [['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],
+                ['7','PQRS'],['8','TUV'],['9','WXYZ'],['',''],['0',''],['','']];
+  defs.forEach(([d, l]) => {
+    const c = document.createElement('div');
+    if (d === ''){ c.className = 'lk-k empty'; pad.appendChild(c); return; }
+    c.className = 'lk-k'; c.innerHTML = '<b>' + d + '</b><s>' + l + '</s>';
+    c.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (_) {}
+      c.classList.add('d'); lockKey(d);
+    });
+    const off = () => setTimeout(() => c.classList.remove('d'), 90);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => c.addEventListener(ev, off));
+    c.addEventListener('contextmenu', e => e.preventDefault());
+    pad.appendChild(c);
+  });
+  lkbr.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (passEntry.length) lockDel(); else closeLock(false);
+  });
+})();
+lockClock(); setInterval(() => { if (locked) lockClock(); }, 1000);
+
+/* ÷ : simple appui = division ; double appui rapide = écran de verrouillage (état restauré) */
+let divTapTime = 0, divPre = null;
+function bindDiv(el){
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    pressOn(el);
+    const now = performance.now();
+    if (now - divTapTime < 400 && !locked){
+      divTapTime = 0;
+      if (divPre) S = JSON.parse(divPre);     // revient à l'état d'avant le double appui
+      render(); openLock();
+    } else {
+      divPre = JSON.stringify(S);             // état AVANT cette division
+      handle('div'); render(); divTapTime = now;
+    }
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, () => pressOff(el)));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+/* +/- : appui court = changement de signe ; appui long = révèle le code (tant que le doigt reste posé) */
+let pmTimer = null, pmLong = false, pmActive = false;
+function bindPm(el){
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    pressOn(el); pmLong = false; pmActive = true;
+    pmTimer = setTimeout(() => { pmLong = true; if (passCode){ revealPass = true; render(); } }, 500);
+  });
+  const end = () => {
+    if (!pmActive) return;                 // pointerup et lostpointercapture : n'agir qu'une fois
+    pmActive = false;
+    if (pmTimer){ clearTimeout(pmTimer); pmTimer = null; }
+    if (pmLong){ revealPass = false; render(); }
+    else if (!swallowKey('pm')){ handle('pm'); render(); }
+    pmLong = false; pressOff(el);
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, end));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+Object.values(keyEls).forEach(el => {
+  const k = el.dataset.k;
+  if (k === 'div'){ bindDiv(el); return; }
+  if (k === 'pm'){ bindPm(el); return; }
+  bindPress(el, () => { handle(k); render(); }, () => swallowKey(k));
+});
 topEls.forEach(el => bindPress(el, null));
 
 /* Clavier (pratique pour essayer sur ordinateur) */
@@ -522,7 +659,7 @@ const padHeld = new Map();               // pointerId -> touche allumée tant qu
 pads.forEach(pad => {
   pad.addEventListener('pointerdown', e => {
     e.preventDefault();
-    if (!S.forced) return;
+    if (locked || !S.forced) return;
     try { pad.setPointerCapture(e.pointerId); } catch (_) {}
     googleStep = 0;
     forcedTap(); render();
@@ -544,6 +681,7 @@ function toggleTrick(){
 }
 let tapRun = 0, tapLast = 0;
 document.addEventListener('pointerdown', e => {
+  if (locked) return;
   if (e.target === zone){
     const now = performance.now();
     tapRun = (tapRun > 0 && now - tapLast <= TRIPLE_GAP_MS) ? tapRun + 1 : 1;
@@ -618,7 +756,7 @@ window.addEventListener('pageshow', keepAwake);
 document.addEventListener('pointerdown', keepAwake, true);
 
 layout(); measureBaseline(); render();
-window.__calc = { awake: () => !!wakeLock, handle, render, state: () => S, armed: () => TRICK };       // pour les tests
+window.__calc = { awake: () => !!wakeLock, openLock, lockKey, lockDel, cancelLock: () => closeLock(false), lockInfo: () => ({ locked, entry: passEntry, code: passCode }), reveal: on => { revealPass = !!(on && passCode); render(); }, handle, render, state: () => S, armed: () => TRICK };       // pour les tests
 })();
 </script>
 </body>
