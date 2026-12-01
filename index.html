@@ -81,12 +81,18 @@
   #lock{position:absolute;inset:0;z-index:50;display:none;color:#fff;
     background:radial-gradient(130% 90% at 50% -10%, #1c1c1e 0%, #000 70%)}
   #lock.on{display:block}
-  #lkd{position:absolute;left:0;top:64px;width:393px;text-align:center;font-size:15px;font-weight:600;opacity:.92}
-  #lkt{position:absolute;left:0;top:80px;width:393px;text-align:center;font-size:56px;font-weight:600;letter-spacing:1px;line-height:1.1}
-  #lklock{position:absolute;left:0;top:170px;width:393px;text-align:center;line-height:0}
-  #lktitle{position:absolute;left:0;top:206px;width:393px;text-align:center;font-size:16px;font-weight:400}
-  #lkdots{position:absolute;left:0;top:238px;width:393px;display:flex;justify-content:center;gap:19px}
-  #lkdots i{width:13px;height:13px;border-radius:50%;border:1.3px solid #fff;box-sizing:border-box}
+  #lktime{position:absolute;left:34px;top:17px;font-size:17px;font-weight:600;letter-spacing:-.2px}
+  #lkwifi{position:absolute;left:300px;top:21.5px;width:18px;height:13px;fill:#fff}
+  #lkbat{position:absolute;left:339px;top:22px;width:25px;height:13px;border-radius:4.2px;background:rgba(255,255,255,.4);overflow:hidden}
+  #lkbat .f{position:absolute;left:0;top:0;bottom:0;width:52%;background:#fff}
+  #lkbat .p{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:700;line-height:13px;color:#000;letter-spacing:-.3px}
+  #lkbatk{position:absolute;left:365.2px;top:26.4px;width:1.4px;height:4.2px;border-radius:0 1.2px 1.2px 0;background:rgba(255,255,255,.4)}
+  #lkisl{position:absolute;left:97px;top:10px;width:199px;height:37px;background:#000;border-radius:20px}
+  #lkisl .lk{position:absolute;left:24px;top:9px;line-height:0}
+  #lkisl .fi{position:absolute;right:22px;top:8px;line-height:0}
+  #lktitle{position:absolute;left:0;top:150px;width:393px;text-align:center;font-size:20px;font-weight:400}
+  #lkdots{position:absolute;left:0;top:194px;width:393px;display:flex;justify-content:center;gap:22px}
+  #lkdots i{width:15px;height:15px;border-radius:50%;border:1.5px solid #fff;box-sizing:border-box}
   #lkdots i.f{background:#fff}
   #lkpad{position:absolute;left:46.5px;top:300px;width:300px;
     display:grid;grid-template-columns:repeat(3,76px);grid-auto-rows:76px;gap:25px 36px;justify-content:center}
@@ -97,8 +103,8 @@
   .lk-k s{text-decoration:none;font-size:10px;font-weight:700;letter-spacing:2.2px;margin-top:3px;height:11px}
   .lk-k.d{background:rgba(255,255,255,.4)}
   .lk-k.empty{background:none;pointer-events:none}
-  #lkbl{position:absolute;left:38px;top:702px;font-size:17px;opacity:.9}
-  #lkbr{position:absolute;right:38px;top:702px;font-size:17px;opacity:.9;text-align:right}
+  #lkbl{position:absolute;left:38px;top:748px;font-size:17px;opacity:.95}
+  #lkbr{position:absolute;right:38px;top:748px;font-size:17px;opacity:.95;text-align:right}
 
   /* ---------- Affichage ---------- */
   .txt{position:absolute;left:16px;width:361px;text-align:right;white-space:nowrap;
@@ -121,9 +127,11 @@
   <div id="zone"></div>
   <div id="padA" class="pad"></div><div id="padB" class="pad"></div>
   <div id="lock">
-    <div id="lkd"></div><div id="lkt"></div>
-    <div id="lklock"><svg width="21" height="27" viewBox="0 0 21 27" aria-hidden="true"><path d="M5 11.5V7a5.5 5.5 0 0 1 11 0v4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="2.5" y="11.5" width="16" height="13.5" rx="3.3" fill="#fff"/></svg></div>
-    <div id="lktitle">Entrez le code</div>
+    <div id="lktime"></div>
+    <svg id="lkwifi" viewBox="0 0 16 12" aria-hidden="true"><path d="M8 2.2c2.6 0 5 1 6.8 2.7l-1.4 1.5A7.6 7.6 0 0 0 8 4.3 7.6 7.6 0 0 0 2.6 6.4L1.2 4.9A9.7 9.7 0 0 1 8 2.2Zm0 3.3c1.7 0 3.3.7 4.5 1.8l-1.5 1.5A4.3 4.3 0 0 0 8 7.5c-1.1 0-2.2.4-3 1.3L3.5 7.3A6.4 6.4 0 0 1 8 5.5Zm0 3.3c.8 0 1.5.3 2 .9L8 11l-2-2a2.9 2.9 0 0 1 2-.9Z"/></svg>
+    <div id="lkbat"><div class="f"></div><div class="p">52</div></div><div id="lkbatk"></div>
+    <div id="lkisl"><span class="lk"><svg width="15" height="19" viewBox="0 0 21 27" aria-hidden="true"><path d="M5 11.5V7a5.5 5.5 0 0 1 11 0v4.5" fill="none" stroke="#b9b9be" stroke-width="2.6" stroke-linecap="round"/><rect x="2.5" y="11.5" width="16" height="13.5" rx="3.3" fill="#b9b9be"/></svg></span><span class="fi"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#32d74b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8"/><path d="M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8"/><path d="M21 16v2.5A2.5 2.5 0 0 1 18.5 21H16"/><path d="M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><path d="M8.6 9v1.6"/><path d="M15.4 9v1.6"/><path d="M12 9v3.6l-1.2 .5"/><path d="M8.7 15a4.2 4.2 0 0 0 6.6 0"/></svg></span></div>
+    <div id="lktitle">Saisissez le code</div>
     <div id="lkdots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div id="lkpad"></div>
     <div id="lkbl">Urgence</div>
@@ -533,14 +541,34 @@ const dotsEls = [...document.getElementById('lkdots').children];
 const lkbr = document.getElementById('lkbr');
 function lockClock(){
   const d = new Date();
-  document.getElementById('lkt').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
-  let s = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  document.getElementById('lkd').textContent = s.charAt(0).toUpperCase() + s.slice(1);
+  document.getElementById('lktime').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 function updateDots(){ dotsEls.forEach((d, i) => d.classList.toggle('f', i < passEntry.length)); }
 function updateLockBottom(){ lkbr.textContent = passEntry.length ? 'Supprimer' : 'Annuler'; }
+/* La pastille Dynamic Island n'est montrée que sur les modèles qui en ont une.
+   Détection par la résolution logique de l'écran (fiable dans Aura comme dans Safari) ;
+   le modèle exact d'Aura, s'il est disponible, confirme ; ?island=0/1 force le choix. */
+const ISLAND_SIZES = new Set(['393x852', '402x874', '430x932', '440x956']);
+function hasDynamicIsland(){
+  const q = new URLSearchParams(location.search).get('island');
+  if (q === '0') return false;
+  if (q === '1') return true;
+  const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height);
+  if (ISLAND_SIZES.has(w + 'x' + h)) return true;
+  try {
+    const info = (window.Aura && Aura.deviceInfo && Aura.deviceInfo()) ||
+                 (window.AuraKit && AuraKit.device && AuraKit.device()) || null;
+    const m = info && typeof info === 'object' ? (info.model || '') : '';
+    if (/iPhone/i.test(m) && /(Pro|Plus|1[5-9]|2[0-9])/.test(m)) return true;
+  } catch (_) {}
+  return false;
+}
+function applyIsland(){ document.getElementById('lkisl').style.display = hasDynamicIsland() ? 'block' : 'none'; }
+applyIsland();
+
 function openLock(){
   if (locked) return;
+  applyIsland();
   locked = true; passEntry = ''; revealPass = false;
   updateDots(); updateLockBottom(); lockClock();
   lock.classList.add('on');
@@ -756,7 +784,7 @@ window.addEventListener('pageshow', keepAwake);
 document.addEventListener('pointerdown', keepAwake, true);
 
 layout(); measureBaseline(); render();
-window.__calc = { awake: () => !!wakeLock, openLock, lockKey, lockDel, cancelLock: () => closeLock(false), lockInfo: () => ({ locked, entry: passEntry, code: passCode }), reveal: on => { revealPass = !!(on && passCode); render(); }, handle, render, state: () => S, armed: () => TRICK };       // pour les tests
+window.__calc = { awake: () => !!wakeLock, setIsland: v => { document.getElementById('lkisl').style.display = v ? 'block' : 'none'; }, hasIsland: hasDynamicIsland, openLock, lockKey, lockDel, cancelLock: () => closeLock(false), lockInfo: () => ({ locked, entry: passEntry, code: passCode }), reveal: on => { revealPass = !!(on && passCode); render(); }, handle, render, state: () => S, armed: () => TRICK };       // pour les tests
 })();
 </script>
 </body>
