@@ -35,7 +35,7 @@
   .key,.top{position:absolute;border-radius:50%;display:grid;place-items:center;
     background-color:var(--c);color:#fff;touch-action:none;
     transition:background-color .38s cubic-bezier(.22,.8,.3,1),transform .38s cubic-bezier(.22,.8,.3,1)}
-  .key{width:84px;height:84px;font-weight:600;font-size:36px;line-height:1;
+  .key{width:84px;height:84px;font-weight:500;font-size:36px;line-height:1;
     background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 34%,rgba(255,255,255,0) 66%,rgba(255,255,255,.03));
     box-shadow:inset 0 2px 1px -1px rgba(255,255,255,.27),inset 0 -2px 1px -1px rgba(255,255,255,.27),
                inset 0 4px 4px -3px rgba(255,255,255,.06),inset 0 -4px 4px -3px rgba(255,255,255,.06)}
@@ -109,7 +109,7 @@
 
   /* ---------- Affichage ---------- */
   .txt{position:absolute;left:16px;width:361px;text-align:right;white-space:nowrap;
-    font-weight:600;line-height:1;pointer-events:none}
+    font-weight:500;line-height:1;pointer-events:none}
   #expr{color:#8e8e93}
   .txt .t{display:inline-block}
   .txt .t i{display:inline-block;width:.095em;height:0}
@@ -281,7 +281,7 @@ function handle(k){
     if (/^[0-9]$/.test(k)) { forcedTap(); return; }        // chiffre : le chiffre suivant du forçage
     if (k === 'eq') { finishForce(); return; }              // = : TARGET
     if (k === 'add' || k === 'sub') return;                 // + / − : le bon signe est déjà affiché
-    if (k === 'ac') { S = fresh(); resetBattery(); return; } // AC : abandon (le tour reste armé)
+    if (k === 'ac') { S = fresh(); refreshBattery(); return; } // AC : abandon (le tour reste armé)
     return;                                                 // ⌫ % ± , × ÷ : sans effet
   }
 
@@ -398,7 +398,7 @@ function startForce(R){
     str: D.str({ n: neg ? -diff.n : diff.n, scale: diff.scale }),
     idx: 0, started: false, mode: trickMode, R: R
   };
-  if (trickMode === 'date') showBatteryCount(S.forced.str.replace(/\D/g, '').length);   // nb de chiffres à forcer
+  refreshBattery();                                         // mode date : nb de chiffres à forcer
 }
 /* Mode date : au tout dernier chiffre tapé, on fige l'heure (maintenant + marge) et on
    remplace la fin du nombre pour que le résultat soit exactement cette date-heure. */
@@ -449,10 +449,19 @@ function finishForce(){
 }
 
 /* Nombre de chiffres à forcer, lisible dans le niveau de batterie (mode date). */
-function showBatteryCount(n){
+function showBatteryCount(n){            // affiche 50 + n (ex. 10 chiffres -> 60 %)
+  const v = Math.min(100, 50 + n);
   const p = document.getElementById('sbp'), f = document.getElementById('sbf');
-  if (p) p.textContent = n;
-  if (f) f.style.width = Math.max(4, Math.min(100, n)) + '%';
+  if (p) p.textContent = v;
+  if (f) f.style.width = v + '%';
+}
+/* Batterie : en mode date armé, 50 + nombre de chiffres à forcer (longueur de la date-heure
+   tant que le + n'est pas appuyé, puis longueur exacte de la différence) ; sinon 52 %. */
+function refreshBattery(){
+  if (TRICK && trickMode === 'date'){
+    const n = S.forced ? S.forced.str.replace(/\D/g, '').length : dateTimeTarget().length;
+    showBatteryCount(n);
+  } else resetBattery();
 }
 function resetBattery(){
   const p = document.getElementById('sbp'), f = document.getElementById('sbf');
@@ -777,8 +786,8 @@ function showClock(){
 function armTrick(mode){
   if (TRICK && trickMode === mode) TRICK = false;          // même mode re-sélectionné : on désarme
   else { TRICK = true; trickMode = mode; }
-  clockRevertPending = false; showClock(); resetBattery();
-  S = fresh(); googleStep = 0; wrongSign = 0; render();                // la série d'appuis remet aussi la calculatrice à 0
+  clockRevertPending = false; showClock();
+  S = fresh(); googleStep = 0; wrongSign = 0; refreshBattery(); render();   // la série d'appuis remet aussi la calculatrice à 0
 }
 let tapRun = 0, tapLast = 0;
 document.addEventListener('pointerdown', e => {
