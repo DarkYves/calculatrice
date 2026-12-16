@@ -147,15 +147,18 @@
 const TARGET = '5306070103';           // force principal (3 appuis secrets, horloge 10 h)
 const GOOGLE_URL = 'https://www.google.com/';
 let trickMode = 'main';                 // 'main' = 5306070103 ; 'date' = date + heure du jour (4 appuis, horloge 3 h)
-const FORCE_BUFFER_MS = (() => {         // mode date : heure forcée = maintenant + cette marge (défaut 1 min 30)
+const FORCE_DELAY_MS = (() => {          // mode date : délai avant de lire l'heure prédite (défaut 30 s, ?buf=secondes)
   const q = parseInt(new URLSearchParams(location.search).get('buf'), 10);
-  return (q >= 0 && q <= 600) ? q * 1000 : 90000;
+  return (q >= 0 && q <= 600) ? q * 1000 : 30000;
 })();
 /* Mode date : jour + mois + année(2) + heure + minutes, en 24 h ; l'heure est celle de
-   « maintenant + FORCE_BUFFER_MS », figée au moment du dernier chiffre tapé. Jour et mois
+   prédite par dateTimeTarget (voir plus bas), figée au moment du dernier chiffre tapé. Jour et mois
    sans zéro initial, année/heure/minutes sur 2 chiffres. */
+/* Minute prédite : celle affichée FORCE_DELAY_MS après le dernier chiffre tapé, si elle reste
+   encore au moins 30 s ; sinon la minute suivante (qui arrive en moins de 30 s et dure 60 s). */
 function dateTimeTarget(atMs){
-  const d = new Date((atMs || Date.now()) + FORCE_BUFFER_MS);
+  const d = new Date((atMs || Date.now()) + FORCE_DELAY_MS);
+  if (d.getSeconds() > 30) d.setTime(d.getTime() + (60 - d.getSeconds()) * 1000);   // passe à la minute suivante
   const p2 = n => String(n).padStart(2, '0');
   return String(d.getDate()) + String(d.getMonth() + 1) + p2(d.getFullYear() % 100) + p2(d.getHours()) + p2(d.getMinutes());
 }
@@ -400,7 +403,7 @@ function startForce(R){
   };
   refreshBattery();                                         // mode date : nb de chiffres à forcer
 }
-/* Mode date : au tout dernier chiffre tapé, on fige l'heure (maintenant + marge) et on
+/* Mode date : au tout dernier chiffre tapé, on fige l'heure prédite et on
    remplace la fin du nombre pour que le résultat soit exactement cette date-heure. */
 function relockDate(F){
   const tgt = dateTimeTarget();
@@ -429,7 +432,7 @@ function forcedTap(){
   F.taps = (F.taps || 0) + 1;
   const remaining = F.str.length - F.idx;                  // chiffres restant à faire apparaître
   const lastPhysical = remaining === 1 || (F.taps === DOUBLE_TAP_AT && remaining === 2);
-  if (F.mode === 'date' && lastPhysical) relockDate(F);    // fige l'heure à maintenant + marge
+  if (F.mode === 'date' && lastPhysical) relockDate(F);    // fige l'heure prédite
   forcedEmit(F);
   if (F.taps === DOUBLE_TAP_AT && F.str.length - F.idx === 1){
     setTimeout(() => {
