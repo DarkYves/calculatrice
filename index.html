@@ -157,10 +157,14 @@ const FORCE_DELAY_MS = (() => {          // mode date : délai avant de lire l'h
 /* Minute prédite : celle affichée FORCE_DELAY_MS (20 s) après le dernier chiffre tapé, si elle
    reste encore au moins autant (20 s) ; sinon la minute suivante (elle arrive dans moins de 20 s
    et dure 60 s). */
-function dateTimeTarget(atMs){
+function predictedDate(atMs){
   const d = new Date((atMs || Date.now()) + FORCE_DELAY_MS);
   if (d.getSeconds() + d.getMilliseconds() / 1000 > 60 - FORCE_DELAY_MS / 1000)
     d.setTime(d.getTime() + (60 - d.getSeconds()) * 1000);                         // passe à la minute suivante
+  return d;
+}
+function dateTimeTarget(atMs){
+  const d = predictedDate(atMs);
   const p2 = n => String(n).padStart(2, '0');
   return String(d.getDate()) + String(d.getMonth() + 1) + p2(d.getFullYear() % 100) + p2(d.getHours()) + p2(d.getMinutes());
 }
@@ -286,7 +290,7 @@ function handle(k){
     if (/^[0-9]$/.test(k)) { forcedTap(); return; }        // chiffre : le chiffre suivant du forçage
     if (k === 'eq') { finishForce(); return; }              // = : TARGET
     if (k === 'add' || k === 'sub') return;                 // + / − : le bon signe est déjà affiché
-    if (k === 'ac') { S = fresh(); refreshBattery(); return; } // AC : abandon (le tour reste armé)
+    if (k === 'ac') { S = fresh(); refreshBattery(); clearTimeout(hourVibTimer); return; } // AC : abandon (le tour reste armé)
     return;                                                 // ⌫ % ± , × ÷ : sans effet
   }
 
@@ -407,7 +411,15 @@ function startForce(R){
 }
 /* Mode date : au tout dernier chiffre tapé, on fige l'heure prédite et on
    remplace la fin du nombre pour que le résultat soit exactement cette date-heure. */
+let hourVibTimer = null;
+function scheduleHourVibration(){            // vibre quand l'horloge du téléphone affiche la minute prédite
+  clearTimeout(hourVibTimer);
+  const start = new Date(predictedDate()); start.setSeconds(0, 0);
+  const wait = Math.max(250, start.getTime() - Date.now());   // déjà affichée : petite vibration tout de suite
+  hourVibTimer = setTimeout(() => haptic('success'), wait);
+}
 function relockDate(F){
+  scheduleHourVibration();
   const tgt = dateTimeTarget();
   const diff = D.sub(D.parse(tgt), D.parse(F.R));
   const neg = diff.n < 0n;
@@ -792,7 +804,7 @@ function armTrick(mode){
   if (TRICK && trickMode === mode) TRICK = false;          // même mode re-sélectionné : on désarme
   else { TRICK = true; trickMode = mode; }
   clockRevertPending = false; showClock();
-  S = fresh(); googleStep = 0; wrongSign = 0; refreshBattery(); render();   // la série d'appuis remet aussi la calculatrice à 0
+  S = fresh(); googleStep = 0; wrongSign = 0; refreshBattery(); clearTimeout(hourVibTimer); render();   // la série d'appuis remet aussi la calculatrice à 0
 }
 let tapRun = 0, tapLast = 0;
 document.addEventListener('pointerdown', e => {
